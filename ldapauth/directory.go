@@ -254,6 +254,18 @@ func (sess *session) search(base, filter string, attrs []string, sizeLimit int) 
 	return result.Entries, nil
 }
 
+// searchWithReferrals runs an unlimited subtree search and also returns the
+// referrals the server sent instead of entries it holds elsewhere.
+func (sess *session) searchWithReferrals(base, filter string, attrs []string) ([]*ldap.Entry, []string, error) {
+	timeLimit := int(sess.settings.RequestTimeout / time.Second)
+	req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, timeLimit, false, filter, attrs, nil)
+	result, err := sess.conn.Search(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result.Entries, result.Referrals, nil
+}
+
 // readBase checks that dn exists with a base-scope search. It reports
 // whether the entry itself was returned: some directories (Kanidm) answer a
 // search on their suffix without returning the suffix entry, and a missing
@@ -352,25 +364,41 @@ func (s *Settings) uniqueIDFilters(subject string) (restricted, bare string, err
 }
 
 // readGroups returns the account's groups from memberOf values or from a
-// group search.
-func (sess *session) readGroups(entry *ldap.Entry) ([]directoryGroup, error) {
+// group search. incomplete says why the list may leave groups out (a ranged
+// memberOf, or a search that returned referrals); the group rules still use
+// the list, but it is never reported to Silo as the complete membership.
+func (sess *session) readGroups(entry *ldap.Entry) (groups []directoryGroup, incomplete string, err error) {
 	s := sess.settings
 	if s.GroupSource == groupSourceMemberOf {
 		values := entry.GetEqualFoldAttributeValues(s.MembershipAttribute)
-		groups := make([]directoryGroup, 0, len(values))
+		groups = make([]directoryGroup, 0, len(values))
 		for _, v := range values {
 			groups = append(groups, groupFromDN(v))
 		}
-		return groups, nil
+		// Active Directory sends a long value list a range at a time, as
+		// "memberOf;range=0-1499", which the lookup above doesn't see.
+		for _, attr := range entry.Attributes {
+			if len(attr.Name) > len(s.MembershipAttribute) && strings.EqualFold(attr.Name[:len(s.MembershipAttribute)+1], s.MembershipAttribute+";") {
+				incomplete = "the directory returned " + attr.Name + " a range at a time"
+			}
+		}
+		return groups, incomplete, nil
 	}
 	username := entry.GetEqualFoldAttributeValue(s.UsernameAttribute)
-	filter := strings.ReplaceAll(s.GroupFilter, dnPlaceholder, ldap.EscapeFilter(entry.DN))
-	filter = strings.ReplaceAll(filter, usernamePlaceholder, ldap.EscapeFilter(username))
-	entries, err := sess.search(s.GroupBaseDN, filter, []string{s.GroupNameAttribute}, 0)
+	// One pass over the template, so a DN that contains "{username}" stays
+	// as the directory wrote it.
+	filter := strings.NewReplacer(
+		dnPlaceholder, ldap.EscapeFilter(entry.DN),
+		usernamePlaceholder, ldap.EscapeFilter(username),
+	).Replace(s.GroupFilter)
+	entries, referrals, err := sess.searchWithReferrals(s.GroupBaseDN, filter, []string{s.GroupNameAttribute})
 	if err != nil {
-		return nil, fmt.Errorf("group search: %w", err)
+		return nil, "", fmt.Errorf("group search: %w", err)
 	}
-	groups := make([]directoryGroup, 0, len(entries))
+	if len(referrals) > 0 {
+		incomplete = "the group search returned referrals to another directory"
+	}
+	groups = make([]directoryGroup, 0, len(entries))
 	for _, e := range entries {
 		g := groupFromDN(e.DN)
 		if name := e.GetEqualFoldAttributeValue(s.GroupNameAttribute); name != "" {
@@ -378,7 +406,7 @@ func (sess *session) readGroups(entry *ldap.Entry) ([]directoryGroup, error) {
 		}
 		groups = append(groups, g)
 	}
-	return groups, nil
+	return groups, incomplete, nil
 }
 
 // groupsVisible guards the group verdicts of CheckAccount. An account's

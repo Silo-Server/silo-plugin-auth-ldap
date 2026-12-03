@@ -84,6 +84,9 @@ type Settings struct {
 	GroupNameAttribute  string
 	AllowedGroups       []groupRef
 	AdminGroups         []groupRef
+	// uniqueGroupNames reports that the directory keeps group names unique
+	// across the whole directory, so a bare name can identify a group.
+	uniqueGroupNames bool
 
 	// Problems lists settings that are missing or invalid. Authenticate and
 	// CheckAccount refuse to run while it is non-empty; TestConnection
@@ -286,6 +289,7 @@ func (raw rawConfig) settings() *Settings {
 	if s.AdminGroups, err = parseGroupRefs(stringValue(raw.groups, "admin_groups")); err != nil {
 		problem("admin groups: %v", err)
 	}
+	s.uniqueGroupNames = p.UniqueGroupNames
 	if !p.UniqueGroupNames {
 		// A bare name matches a group of that name in any container, so
 		// anyone who can create a group elsewhere could make themselves
