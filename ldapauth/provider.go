@@ -189,24 +189,32 @@ func (sess *session) userByName(username string) (*ldap.Entry, *denial) {
 
 // evaluation is what the directory says about an account: its groups, the
 // group rules' verdict, and why it is disabled ("" when it isn't).
+// membership is the complete membership reported to Silo, or nil when it
+// can't be established; membershipErr is a failed directory search behind
+// that, and membershipReason any other cause.
 type evaluation struct {
-	groups   []directoryGroup
-	gate     gateResult
-	disabled string
+	groups           []directoryGroup
+	gate             gateResult
+	disabled         string
+	membership       *pluginv1.AuthGroupMembership
+	membershipReason string
+	membershipErr    error
 }
 
 // evaluate reads an account's groups and applies the group rules and the
 // disabled flags. Sign-in, CheckAccount, and the connection test share it.
 func (sess *session) evaluate(entry *ldap.Entry) (evaluation, error) {
-	groups, err := sess.readGroups(entry)
+	groups, incomplete, err := sess.readGroups(entry)
 	if err != nil {
 		return evaluation{}, err
 	}
-	return evaluation{
+	ev := evaluation{
 		groups:   groups,
 		gate:     applyGates(sess.settings, groups),
 		disabled: disabledReason(entry, time.Now()),
-	}, nil
+	}
+	ev.membership, ev.membershipReason, ev.membershipErr = sess.groupMembership(groups, incomplete)
+	return ev, nil
 }
 
 // accountFacts builds the typed identity for an entry. Without a username
@@ -219,6 +227,7 @@ func accountFacts(s *Settings, entry *ldap.Entry, subject string, ev evaluation)
 		Username:        entry.GetEqualFoldAttributeValue(s.UsernameAttribute),
 		Groups:          groupNames(ev.groups),
 		ManagedRole:     ev.gate.role,
+		GroupMembership: ev.membership,
 	}
 	if resp.Username == "" {
 		for _, attr := range s.usernameAssertionAttrs {
@@ -271,7 +280,7 @@ func pictureURL(value string) string {
 // CheckAccount re-checks an account by its unique id with the service
 // account.
 func (p *Provider) CheckAccount(ctx context.Context, req *pluginv1.CheckAccountRequest) (*pluginv1.CheckAccountResponse, error) {
-	status, account, detail := checkAccount(ctx, p.Settings(), req.GetExternalSubject())
+	status, account, detail := checkAccount(ctx, p.Settings(), req.GetExternalSubject(), req.GetGroupMembershipRequired())
 	if status == checkUnavailable {
 		p.logger.Warn("LDAP account check could not reach a verdict", "detail", detail)
 	} else if status != checkActive {
@@ -285,14 +294,17 @@ const (
 	checkNotFound     = pluginv1.CheckAccountStatus_CHECK_ACCOUNT_STATUS_NOT_FOUND
 	checkDisabled     = pluginv1.CheckAccountStatus_CHECK_ACCOUNT_STATUS_DISABLED
 	checkNotPermitted = pluginv1.CheckAccountStatus_CHECK_ACCOUNT_STATUS_NOT_PERMITTED
+	checkUnsupported  = pluginv1.CheckAccountStatus_CHECK_ACCOUNT_STATUS_UNSUPPORTED
 	checkUnavailable  = pluginv1.CheckAccountStatus_CHECK_ACCOUNT_STATUS_UNAVAILABLE
 )
 
 // checkAccount re-checks an account. NOT_FOUND, DISABLED, and NOT_PERMITTED
 // end the person's Silo sessions, so each is answered only when the service
 // account can see the data behind it; otherwise the answer is UNAVAILABLE and
-// the host retries.
-func checkAccount(ctx context.Context, s *Settings, subject string) (pluginv1.CheckAccountStatus, *pluginv1.AuthenticateResponse, string) {
+// the host retries. When Silo needs the account's groups (membershipRequired),
+// ACTIVE also needs the complete membership: a failed search is UNAVAILABLE,
+// and groups the plugin can't stand behind are UNSUPPORTED.
+func checkAccount(ctx context.Context, s *Settings, subject string, membershipRequired bool) (pluginv1.CheckAccountStatus, *pluginv1.AuthenticateResponse, string) {
 	if !s.Ready() {
 		return checkUnavailable, nil, "LDAP settings are incomplete: " + s.ProblemSummary()
 	}
@@ -327,6 +339,12 @@ func checkAccount(ctx context.Context, s *Settings, subject string) (pluginv1.Ch
 	}
 	if !ev.gate.allowed {
 		return checkNotPermitted, nil, "not a member of an allowed group"
+	}
+	if membershipRequired && ev.membership == nil {
+		if ev.membershipErr != nil {
+			return checkUnavailable, nil, ev.membershipErr.Error()
+		}
+		return checkUnsupported, nil, "group membership unknown: " + ev.membershipReason
 	}
 	return checkActive, accountFacts(s, entry, subject, ev), ""
 }

@@ -134,6 +134,33 @@ look-alikes such as `ſilo-admins` don't match. Members of an admin group
 always pass the allowed-groups gate. With no admin groups the plugin leaves
 roles to Silo.
 
+The plugin also reports each person's complete group membership, which Silo
+can map to access groups. Each group's id is its DN with attribute types and
+values lowercased (ASCII only) and multi-valued RDN parts sorted, so DNs the
+plugin treats as equal give the same id. A `memberOf` value that isn't a DN is
+used as-is only with the presets whose group names are unique; elsewhere it
+makes the whole membership unknown, because a partial list could grant the
+wrong access. An empty group list counts as "in no group" only when the
+service account can see group data: some entry shows a `memberOf` value, or
+the group filter, with `{dn}` and `{username}` widened to `*`, finds a group.
+Otherwise the membership is unknown, and when Silo needs an account's groups,
+a re-check answers `UNSUPPORTED` (or `UNAVAILABLE` after a failed search)
+instead of `ACTIVE`. For access mapping, prefer a group search: the `memberOf`
+check can't prove the account's own value is readable. The fingerprint Silo
+compares to notice a different directory covers the group source, base DNs,
+and filter, not the server URLs or TLS settings, so pointing the plugin at a
+different directory with the same base DNs keeps the mapping.
+
+The plugin reports what the service account can read. It can't tell that an
+access control hides one person's `memberOf` value or some group entries, so
+give the service account read access to every group and membership value
+under the configured bases. A `memberOf` list that Active Directory sends a
+range at a time, or a group search that returns referrals to another
+directory, makes the membership unknown. The Active Directory primary group
+(usually Domain Users) isn't in `memberOf` and isn't reported. Ids assume the
+directory compares group DN values without regard to case, as the usual
+naming attributes (`cn`, `ou`, `dc`) do.
+
 `objectGUID` values become the canonical GUID string, such as
 `3f2504e0-4f89-11d3-9a0c-0305e82c3301`. Changing the unique ID attribute after
 people have signed in disconnects their Silo accounts.
