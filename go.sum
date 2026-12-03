@@ -1,7 +1,7 @@
 github.com/Azure/go-ntlmssp v0.0.0-20221128193559-754e69321358 h1:mFRzDkZVAjdal+s7s0MwaRv9igoPqLRdzOLzw/8Xvq8=
 github.com/Azure/go-ntlmssp v0.0.0-20221128193559-754e69321358/go.mod h1:chxPXzSsl7ZWRAuOIE23GDNzjWuZquvFlgA8xmpunjU=
-github.com/Silo-Server/silo-plugin-sdk v0.38.1-0.20261203141641-a5af5a504262 h1:jJCGXXc3n45nB3+sKLkRV8FhIXrUvHybU5pLRcGJqwg=
-github.com/Silo-Server/silo-plugin-sdk v0.38.1-0.20261203141641-a5af5a504262/go.mod h1:+r4X2TAiB9Gk22sUj1gFWUj65lll1P1/dMS+Ncvy3Y0=
+github.com/Silo-Server/silo-plugin-sdk v0.38.1-0.20261203150341-1f61a2c4a084 h1:DcUD3G26KEIBPDcOlMMcgxB0Z1qi40jETe5MtNZqObI=
+github.com/Silo-Server/silo-plugin-sdk v0.38.1-0.20261203150341-1f61a2c4a084/go.mod h1:+r4X2TAiB9Gk22sUj1gFWUj65lll1P1/dMS+Ncvy3Y0=
 github.com/alexbrainman/sspi v0.0.0-20231016080023-1a75b4708caa h1:LHTHcTQiSGT7VVbI0o4wBRNQIgn917usHWOd6VAffYI=
 github.com/alexbrainman/sspi v0.0.0-20231016080023-1a75b4708caa/go.mod h1:cEWa1LVoE5KvSD9ONXsZrj0z6KqySlCCNKHlLzbqAt4=
 github.com/bufbuild/protocompile v0.14.1 h1:iA73zAf/fyljNjQKwYzUHD6AD4R8KMasmwa/FBatYVw=
