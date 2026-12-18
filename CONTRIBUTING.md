@@ -7,15 +7,23 @@ plugin-specific workflow.
 
 ## Before you start
 
-Open an [issue](https://github.com/Silo-Server/silo-plugin-auth-ldap/issues)
-before changing denial mapping, group matching, presets, the settings schema,
-or the advertised capabilities. This repository owns LDAP directory behavior;
-plugin contracts belong in
-[`silo-plugin-sdk`](https://github.com/Silo-Server/silo-plugin-sdk), while
-Silo accounts, linking, sessions, and roles belong in
-[`silo-server`](https://github.com/Silo-Server/silo-server). Keep account
-logic out of this plugin: it returns facts about the directory account and
-nothing else.
+We accept pull requests from maintainers and eligible contributors. Contributors
+need a previous pull request merged in a Silo repository or a maintainer’s
+invitation.
+
+Bug fixes do not require a new issue. Describe the problem and how you verified
+the fix in the pull request. Link an existing issue if one covers the bug.
+
+For work beyond a bug fix, coordinate with maintainers before changing denial
+mapping, group matching, presets, the settings schema, or the advertised
+capabilities.
+
+This repository owns LDAP directory behavior; plugin contracts belong in
+[`silo-plugin-sdk`](https://github.com/Silo-Server/silo-plugin-sdk), while Silo
+accounts, linking, sessions, and roles belong in
+[`silo-server`](https://github.com/Silo-Server/silo-server). Keep account logic
+out of this plugin: it returns facts about the directory account and nothing
+else.
 
 ## Security rules
 
