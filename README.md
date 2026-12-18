@@ -246,9 +246,8 @@ describes how maintainers cut a release and how to verify a downloaded binary.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-Changes to denial mapping, group matching, presets, or the settings schema
-should start as an issue.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for eligibility and validation.
+Maintainers and eligible contributors can submit bug fixes without a new issue.
 
 ## License
 
